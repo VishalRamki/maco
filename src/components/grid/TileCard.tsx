@@ -31,54 +31,54 @@ export interface TileCardProps extends React.HTMLAttributes<HTMLDivElement> {
 /**
  * Individual tile card rendered inside the ReactGridLayout container.
  */
-export const TileCard = React.forwardRef<HTMLDivElement, TileCardProps>(
-  (
-    {
-      tile,
-      otherWorkspaces,
-      onMaximize,
-      onDeleteClick,
-      onCopyTile,
-      onMoveTile,
-      className,
-      style,
-      children,
-      ...rest
-    },
-    ref,
-  ) => {
-    const mode = useModeStore((s) => s.mode);
-    console.log(mode);
-    console.log(mode === "server" ? (tile.systemId ?? "") : tile.url);
-    return (
-      <div
-        ref={ref}
-        style={style}
-        className={cn(
-          "group relative flex flex-col bg-card text-card-foreground rounded-xl border border-border overflow-hidden shadow-md",
-          className,
-        )}
-        {...rest}
-      >
-        <TileHeader
-          tile={tile}
-          otherWorkspaces={otherWorkspaces}
-          onMaximize={onMaximize}
-          onDeleteClick={onDeleteClick}
-          onCopyTile={onCopyTile}
-          onMoveTile={onMoveTile}
-        />
-        <div className="bg-background flex-1 overflow-hidden flex flex-col w-full h-full">
-          <TileEmbed
-            url={mode === "server" ? (tile.systemId ?? "") : tile.url}
-            platform={tile.platform}
-            title={tile.title}
+export const TileCard = React.memo(
+  React.forwardRef<HTMLDivElement, TileCardProps>(
+    (
+      {
+        tile,
+        otherWorkspaces,
+        onMaximize,
+        onDeleteClick,
+        onCopyTile,
+        onMoveTile,
+        className,
+        style,
+        children,
+        ...rest
+      },
+      ref,
+    ) => {
+      const mode = useModeStore((s) => s.mode);
+      return (
+        <div
+          ref={ref}
+          style={style}
+          className={cn(
+            "group relative flex flex-col bg-card text-card-foreground rounded-xl border border-border overflow-hidden shadow-md",
+            className,
+          )}
+          {...rest}
+        >
+          <TileHeader
+            tile={tile}
+            otherWorkspaces={otherWorkspaces}
+            onMaximize={onMaximize}
+            onDeleteClick={onDeleteClick}
+            onCopyTile={onCopyTile}
+            onMoveTile={onMoveTile}
           />
+          <div className="bg-background flex-1 overflow-hidden flex flex-col w-full h-full">
+            <TileEmbed
+              url={mode === "server" ? (tile.systemId ?? "") : tile.url}
+              platform={tile.platform}
+              title={tile.title}
+            />
+          </div>
+          {children}
         </div>
-        {children}
-      </div>
-    );
-  },
+      );
+    },
+  ),
 );
 
 TileCard.displayName = "TileCard";

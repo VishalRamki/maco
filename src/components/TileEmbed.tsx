@@ -5,7 +5,7 @@
 
 import { platforms } from "@/platforms";
 import { useModeStore } from "@/store/useModeStore";
-import { getSafeStreamName } from "@/platforms/rtsp";
+import { getBaseUrl } from "@/lib/api";
 
 /**
  * Prop interface for `TileEmbed`.
@@ -27,18 +27,18 @@ export function TileEmbed({ url, platform, title }: TileEmbedProps) {
   const mode = useModeStore((s) => s.mode);
 
   // In server mode, route all tiles through the local go2rtc iframe
-  console.log(mode === "server");
   if (mode === "server") {
-    console.log("WE IN SERVER");
     // const key = getSafeStreamName(url);
-    const embedSrc = `http://localhost:1984/stream.html?src=tile-${url}&autoplay=1&muted=1&webrtc=smooth`;
+    const embedSrc = `${getBaseUrl()}/stream/api/stream.mp4?src=tile-${url}&mp4=all`;
     return (
       <div className="flex flex-col h-full w-full bg-black relative overflow-hidden">
-        <iframe
+        <video
           src={embedSrc}
-          title={title || url}
-          allow="autoplay; fullscreen; encrypted-media"
-          className="h-full w-full border-0"
+          autoPlay
+          muted
+          playsInline
+          controls={false}
+          className="h-full w-full object-contain"
         />
         <div className="absolute bottom-2 left-2 bg-background/85 backdrop-blur-md px-2 py-1 rounded text-[10px] text-foreground font-mono truncate max-w-[80%] pointer-events-none shadow-sm">
           {title || url}

@@ -31,7 +31,9 @@ function App() {
   const hydrated = useModeStore((state) => state.hydrated);
   const mode = useModeStore((state) => state.mode);
   const endpointUrl = useModeStore((state) => state.endpointUrl);
-  const setConnectionStatus = useModeStore((state) => state.setConnectionStatus);
+  const setConnectionStatus = useModeStore(
+    (state) => state.setConnectionStatus,
+  );
   const reset = useModeStore((state) => state.reset);
   const [showWizard, setShowWizard] = useState(false);
 
@@ -72,7 +74,7 @@ function App() {
       selectedTags: [],
     });
     useSettingsStore.setState({
-      settings: { youtubeApiKey: "" },
+      settings: { youtubeApiKey: "", serverApiKey: "" },
       isOpen: false,
     });
 
@@ -115,17 +117,15 @@ function App() {
   // While hydrating, show the main UI to avoid a flash; the wizard will
   // appear in the next render if no mode is configured after hydration.
   if (showWizard && !isConfigured) {
-    return (
-      <SetupWizardDialog
-        open={showWizard}
-        onOpenChange={setShowWizard}
-      />
-    );
+    return <SetupWizardDialog open={showWizard} onOpenChange={setShowWizard} />;
   }
 
   return (
     <div className="flex flex-col min-h-screen">
-      <Toolbar onOpenSetupWizard={handleOpenSetupWizard} onFactoryReset={handleFactoryReset} />
+      <Toolbar
+        onOpenSetupWizard={handleOpenSetupWizard}
+        onFactoryReset={handleFactoryReset}
+      />
       <TileGrid />
     </div>
   );

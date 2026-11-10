@@ -1,8 +1,13 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { UrlItem, WorkspaceItem, Workspace, GridLayoutItem } from "@/types";
+import type {
+  UrlItem,
+  WorkspaceItem,
+  Workspace,
+  GridLayoutItem,
+} from "@/types";
 import { useModeStore } from "./useModeStore";
-import { syncData, fetchAllData } from "@/lib/api";
+import { syncData, fetchAllData, registerStream } from "@/lib/api";
 
 export type { UrlItem, WorkspaceItem, Workspace };
 
@@ -10,18 +15,32 @@ export type { UrlItem, WorkspaceItem, Workspace };
  * Sync current store state to the server if in server mode.
  * Runs asynchronously without blocking the UI.
  */
-function syncToServerIfEnabled() {
-  const mode = useModeStore.getState().mode;
-  if (mode !== "server") return;
+let syncQueue: Promise<void> = Promise.resolve();
 
-  const state = useUrlStore.getState();
-  syncData({
-    tiles: state.tiles,
-    workspaces: state.workspaces,
-    activeWorkspaceId: state.activeWorkspaceId,
-  }).catch((err) => {
-    console.error("Failed to sync to server:", err);
-  });
+async function syncToServerIfEnabled() {
+  syncQueue = syncQueue
+    .then(async () => {
+      const mode = useModeStore.getState().mode;
+
+      if (mode !== "server") return;
+
+      const state = useUrlStore.getState();
+
+      const success = await syncData({
+        tiles: state.tiles,
+        workspaces: state.workspaces,
+        activeWorkspaceId: state.activeWorkspaceId,
+      });
+
+      if (!success) {
+        console.error("[SYNC] Server synchronization failed");
+      }
+    })
+    .catch((error) => {
+      console.error("[SYNC] Synchronization error:", error);
+    });
+
+  return syncQueue;
 }
 
 /**
@@ -36,9 +55,10 @@ export async function loadFromServerIfEnabled(): Promise<void> {
   if (data) {
     useUrlStore.setState({
       tiles: data.tiles,
-      workspaces: data.workspaces.length > 0
-        ? data.workspaces
-        : [{ id: "default", name: "Default Workspace", items: [] }],
+      workspaces:
+        data.workspaces.length > 0
+          ? data.workspaces
+          : [{ id: "default", name: "Default Workspace", items: [] }],
       activeWorkspaceId: data.activeWorkspaceId,
     });
   }
@@ -213,9 +233,12 @@ export const useUrlStore = create<UrlStore>()(
       },
 
       addUrl: (item, targetWorkspaceId) => {
+        let newItem: UrlItem | undefined;
+
         set((state) => {
           const newId = Date.now();
-          const newItem: UrlItem = {
+
+          newItem = {
             ...item,
             id: newId,
             tags: item.tags || [],
@@ -228,24 +251,35 @@ export const useUrlStore = create<UrlStore>()(
               const newItemPosition: WorkspaceItem = {
                 id: newId,
                 x: (ws.items.length * 4) % 12,
-                y: Infinity,
+                y: ws.items.length === 0 ? 0 : Infinity,
                 w: 4,
                 h: 6,
               };
+
               return {
                 ...ws,
                 items: [...ws.items, newItemPosition],
               };
             }
+
             return ws;
           });
 
           return {
-            tiles: { ...state.tiles, [newId]: newItem },
+            tiles: { ...state.tiles, [newId]: newItem! },
             workspaces: updatedWorkspaces,
           };
         });
+
+        // Save the updated tile/workspace data.
         syncToServerIfEnabled();
+
+        // Register the stream separately.
+        const mode = useModeStore.getState().mode;
+
+        if (mode === "server" && newItem?.systemId && newItem?.url) {
+          registerStream(newItem.systemId, newItem.url);
+        }
       },
 
       removeTileFromWorkspace: (tileId, workspaceId) => {
@@ -287,31 +321,53 @@ export const useUrlStore = create<UrlStore>()(
       },
 
       updateLayouts: (layout) => {
-        set((state) => {
-          const updatedWorkspaces = state.workspaces.map((ws) => {
-            if (ws.id === state.activeWorkspaceId) {
-              const updatedItems = ws.items.map((item) => {
-                const itemLayout = layout.find(
-                  (l) => l.i === item.id.toString(),
-                );
-                if (itemLayout) {
-                  return {
-                    ...item,
-                    x: itemLayout.x,
-                    y: itemLayout.y,
-                    w: itemLayout.w,
-                    h: itemLayout.h,
-                  };
-                }
-                return item;
-              });
-              return { ...ws, items: updatedItems };
-            }
-            return ws;
-          });
+        const state = get();
 
-          return { workspaces: updatedWorkspaces };
+        const workspace = state.workspaces.find(
+          (w) => w.id === state.activeWorkspaceId,
+        );
+
+        if (!workspace) return;
+
+        const hasChanges = workspace.items.some((item) => {
+          const updated = layout.find((l) => l.i === item.id.toString());
+
+          return (
+            updated &&
+            (item.x !== updated.x ||
+              item.y !== updated.y ||
+              item.w !== updated.w ||
+              item.h !== updated.h)
+          );
         });
+
+        if (!hasChanges) return;
+
+        set((state) => ({
+          workspaces: state.workspaces.map((w) =>
+            w.id !== state.activeWorkspaceId
+              ? w
+              : {
+                  ...w,
+                  items: w.items.map((item) => {
+                    const updated = layout.find(
+                      (l) => l.i === item.id.toString(),
+                    );
+
+                    return updated
+                      ? {
+                          ...item,
+                          x: updated.x,
+                          y: updated.y,
+                          w: updated.w,
+                          h: updated.h,
+                        }
+                      : item;
+                  }),
+                },
+          ),
+        }));
+
         syncToServerIfEnabled();
       },
 

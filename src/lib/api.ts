@@ -23,7 +23,7 @@ export interface SyncResponse {
 /**
  * Get the base URL for API calls, stripping trailing slashes.
  */
-function getBaseUrl(): string {
+export function getBaseUrl(): string {
   const endpointUrl = useModeStore.getState().endpointUrl;
   return endpointUrl.replace(/\/+$/, "");
 }
@@ -127,13 +127,52 @@ export async function fetchActiveWorkspaceId(): Promise<string | null> {
 export async function syncData(payload: SyncPayload): Promise<boolean> {
   try {
     const baseUrl = getBaseUrl();
+
     const response = await fetch(`${baseUrl}/api/sync`, {
       method: "POST",
       headers: getAuthHeaders(),
       body: JSON.stringify(payload),
     });
-    return response.ok;
-  } catch {
+
+    if (!response.ok) {
+      console.error(`[SYNC] HTTP ${response.status}: ${response.statusText}`);
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error("[SYNC] Network error:", error);
+    return false;
+  }
+}
+
+export async function registerStream(
+  systemId: string,
+  url: string,
+): Promise<boolean> {
+  try {
+    const baseUrl = getBaseUrl();
+
+    const response = await fetch(`${baseUrl}/api/streams/register`, {
+      method: "POST",
+      headers: {
+        ...getAuthHeaders(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        systemId,
+        url,
+      }),
+    });
+
+    if (!response.ok) {
+      console.error("Failed to register stream:", await response.text());
+      return false;
+    }
+
+    return true;
+  } catch (err) {
+    console.error("Stream registration failed:", err);
     return false;
   }
 }

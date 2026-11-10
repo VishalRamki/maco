@@ -3,9 +3,12 @@
  * @description Main grid orchestrator wiring ReactGridLayout with tile cards, modal overlays, and empty states.
  */
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";
-import ReactGridLayout, { WidthProvider } from "react-grid-layout/legacy";
+import ReactGridLayout, {
+  WidthProvider,
+  type Layout,
+} from "react-grid-layout/legacy";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 import "react-lite-youtube-embed/dist/LiteYouTubeEmbed.css";
@@ -38,7 +41,8 @@ export function TileGrid() {
 
   const mode = useModeStore((state) => state.mode);
   const connectionStatus = useModeStore((state) => state.connectionStatus);
-  const isServerDisconnected = mode === "server" && connectionStatus === "disconnected";
+  const isServerDisconnected =
+    mode === "server" && connectionStatus === "disconnected";
 
   const { allWorkspaceTiles, filteredTiles, totalCount, filteredCount } =
     useFilteredTiles();
@@ -52,22 +56,40 @@ export function TileGrid() {
     (ws) => ws.id !== activeWorkspaceId,
   );
 
-  // Derive typed layout contracts for react-grid-layout
-  const layout: GridLayoutItem[] = filteredTiles.map((item) => ({
-    i: item.id.toString(),
-    x: item.x,
-    y: item.y,
-    w: item.w,
-    h: item.h,
-    minW: 2,
-    minH: 3,
-  }));
+  // Derive typed layout contracts for react-grid-layout (memoized to avoid recreating on every render)
+  const layout: GridLayoutItem[] = useMemo(
+    () =>
+      filteredTiles.map((item) => ({
+        i: item.id.toString(),
+        x: item.x,
+        y: item.y,
+        w: item.w,
+        h: item.h,
+        minW: 2,
+        minH: 3,
+      })),
+    [filteredTiles],
+  );
 
-  const handleLayoutChange = (newLayout: readonly GridLayoutItem[]) => {
-    if (isServerDisconnected) {
-      toast.error("Cannot save layout: server is unreachable");
-      return;
-    }
+  // Track the last saved layout to avoid redundant store updates that trigger re-renders
+  const lastSavedLayoutRef = useRef<readonly GridLayoutItem[]>(layout);
+
+  // Sync ref when layout changes from outside (e.g., workspace switch)
+  useEffect(() => {
+    lastSavedLayoutRef.current = layout;
+  }, [layout]);
+
+  const handleResizeStop = (newLayout: Layout) => {
+    if (isServerDisconnected) return;
+
+    lastSavedLayoutRef.current = newLayout;
+    updateLayouts(newLayout);
+  };
+
+  const handleDragStop = (newLayout: Layout) => {
+    if (isServerDisconnected) return;
+
+    lastSavedLayoutRef.current = newLayout;
     updateLayouts(newLayout);
   };
 
@@ -119,7 +141,8 @@ export function TileGrid() {
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
           <AlertTriangle className="size-4 shrink-0" />
           <span>
-            Server is unreachable. Changes cannot be synced until the connection is restored.
+            Server is unreachable. Changes cannot be synced until the connection
+            is restored.
           </span>
         </div>
       )}
@@ -152,7 +175,9 @@ export function TileGrid() {
           cols={12}
           rowHeight={60}
           draggableHandle=".drag-handle"
-          onLayoutChange={handleLayoutChange}
+          // onLayoutChange={handleLayoutCommit}
+          onResizeStop={handleResizeStop}
+          onDragStop={handleDragStop}
           isResizable={!isServerDisconnected}
           isDraggable={!isServerDisconnected}
         >

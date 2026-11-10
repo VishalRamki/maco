@@ -91,12 +91,16 @@ pub fn run() {
         .plugin(tauri_plugin_localhost::Builder::new(1430).build())
         .plugin(tauri_plugin_shell::init())
         .setup(|app| {
-            let sidecar = start_go2rtc(app.handle())?;
-
-            println!("[Tauri] go2rtc started with PID {}", sidecar.id());
-
-            app.manage(Go2RtcState(Mutex::new(Some(sidecar))));
-
+            match start_go2rtc(app.handle()) {
+                Ok(sidecar) => {
+                    println!("[Tauri] go2rtc started with PID {}", sidecar.id());
+                    app.manage(Go2RtcState(Mutex::new(Some(sidecar))));
+                }
+                Err(err) => {
+                    eprintln!("[Tauri] go2rtc failed to start: {err} - continuing without it (it may already be running)");
+                    app.manage(Go2RtcState(Mutex::new(None)));
+                }
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

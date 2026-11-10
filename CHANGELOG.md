@@ -1,3 +1,22 @@
+# -
+
+## Added
+
+- Added proper Server support
+- Added ability to add API keys for server
+- [Server] Added a new endpoint for saving urls to prevent crashing
+
+## Changed
+
+- Changed `<iframe>` server embed to be a direct mp4 link.
+- [Server] Changed layout change save sequence due to server constantly readding the url for streaming when updating positions and sizes causing the client app the trigger a crash and reload.
+- Changed Layout change save sequence to use a queue to prevent it from overwhelming the save store (client or server)
+- [Tauri] Changed sidecar implementation to gracefully crash and prevent the app from going down with it if it encounters any errors.
+
+## Regression
+
+- Can no longer add Description, Category, Label/Tags, when adding a url in Server mode.
+
 # v1.2.0
 
 ## Added
