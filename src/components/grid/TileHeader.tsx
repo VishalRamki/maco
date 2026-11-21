@@ -10,6 +10,8 @@ import {
   Copy,
   ArrowRightLeft,
   X,
+  Clapperboard,
+  MonitorPlay,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +42,10 @@ export interface TileHeaderProps {
   onCopyTile: (tileId: number, targetWsId: string, wsName: string) => void;
   /** Handler to move tile to a destination workspace. */
   onMoveTile: (tileId: number, targetWsId: string, wsName: string) => void;
+  /** Whether this tile is currently in playback mode (server mode only). */
+  isPlayback?: boolean;
+  /** Handler to toggle playback mode for this tile. */
+  onTogglePlayback?: (tileId: number, playback: boolean) => void;
 }
 
 /**
@@ -52,7 +58,12 @@ export function TileHeader({
   onDeleteClick,
   onCopyTile,
   onMoveTile,
+  isPlayback = false,
+  onTogglePlayback,
 }: TileHeaderProps) {
+  // Show playback toggle only for RTSP tiles in server mode with a systemId
+  const isRtspWithSystemId =
+    tile.platform === "rtsp" && tile.systemId && onTogglePlayback != null;
   return (
     <div className="drag-handle absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-3 py-2 bg-background/80 backdrop-blur-md border-b border-border/40 shrink-0 gap-2 cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity duration-200">
       <GripHorizontal className="size-4 text-muted-foreground shrink-0" />
@@ -63,6 +74,31 @@ export function TileHeader({
         {tile.title ?? tile.url}
       </span>
       <div className="flex items-center gap-1">
+        {/* Playback/Live Toggle for RTSP tiles in server mode */}
+        {isRtspWithSystemId && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className={`size-6 shrink-0 bg-background/50 hover:bg-background cursor-pointer transition-colors ${
+              isPlayback
+                ? "text-red-400 hover:text-red-300"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onTogglePlayback!(tile.id, !isPlayback);
+            }}
+            title={isPlayback ? "Switch to Live" : "Switch to Playback"}
+            aria-label={isPlayback ? "Switch to live view" : "Switch to playback view"}
+          >
+            {isPlayback ? (
+              <Clapperboard className="size-3.5" />
+            ) : (
+              <MonitorPlay className="size-3.5" />
+            )}
+          </Button>
+        )}
+
         {/* Actions Dropdown for Copy/Move */}
         {otherWorkspaces.length > 0 && (
           <DropdownMenu>

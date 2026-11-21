@@ -71,6 +71,7 @@ export function MaximizedTileModal({
             url={tile.url}
             platform={tile.platform}
             title={tile.title}
+            systemId={tile.systemId}
           />
         </div>
       </div>

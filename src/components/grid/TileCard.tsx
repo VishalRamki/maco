@@ -9,6 +9,7 @@ import { TileEmbed } from "@/components/TileEmbed";
 import { cn } from "@/lib/utils";
 import type { ActiveTileItem, Workspace } from "@/types";
 import { useModeStore } from "@/store/useModeStore";
+import { usePlaybackStore } from "@/store/usePlaybackStore";
 
 /**
  * Prop interface for `TileCard`.
@@ -49,6 +50,18 @@ export const TileCard = React.memo(
       ref,
     ) => {
       const mode = useModeStore((s) => s.mode);
+      const { isPlayback, setTilePlayback } = usePlaybackStore();
+      const playback = mode === "server" ? isPlayback(tile.id) : false;
+      const isServerRtsp =
+        mode === "server" && tile.platform === "rtsp" && tile.systemId;
+
+      const handleTogglePlayback = (
+        _tileId: number,
+        playbackMode: boolean,
+      ) => {
+        setTilePlayback(tile.id, playbackMode);
+      };
+
       return (
         <div
           ref={ref}
@@ -66,12 +79,16 @@ export const TileCard = React.memo(
             onDeleteClick={onDeleteClick}
             onCopyTile={onCopyTile}
             onMoveTile={onMoveTile}
+            isPlayback={playback}
+            onTogglePlayback={isServerRtsp ? handleTogglePlayback : undefined}
           />
           <div className="bg-background flex-1 overflow-hidden flex flex-col w-full h-full">
             <TileEmbed
               url={mode === "server" ? (tile.systemId ?? "") : tile.url}
               platform={tile.platform}
               title={tile.title}
+              systemId={tile.systemId}
+              playbackMode={playback}
             />
           </div>
           {children}

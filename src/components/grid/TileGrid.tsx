@@ -3,7 +3,7 @@
  * @description Main grid orchestrator wiring ReactGridLayout with tile cards, modal overlays, and empty states.
  */
 
-import { useCallback, useEffect, useRef, useMemo, useState } from "react";
+import { useEffect, useRef, useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import ReactGridLayout, {
   WidthProvider,

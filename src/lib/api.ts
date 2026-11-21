@@ -29,10 +29,17 @@ export function getBaseUrl(): string {
 }
 
 /**
+ * Get the API key from the mode store.
+ */
+export function getApiKey(): string {
+  return useModeStore.getState().apiKey;
+}
+
+/**
  * Get the authorization headers for API calls.
  */
 function getAuthHeaders(): Record<string, string> {
-  const apiKey = useModeStore.getState().apiKey;
+  const apiKey = getApiKey();
   return {
     "Content-Type": "application/json",
     Authorization: `Bearer ${apiKey}`,
@@ -196,4 +203,44 @@ export async function fetchAllData(): Promise<SyncResponse | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * Fetch available recording dates for a given system ID.
+ * Returns an array of date strings (YYYY-MM-DD) or null on error.
+ */
+export async function fetchRecordingDates(
+  systemId: string,
+): Promise<string[] | null> {
+  try {
+    const baseUrl = getBaseUrl();
+    const response = await fetch(
+      `${baseUrl}/api/recordings/${encodeURIComponent(systemId)}/dates`,
+      { headers: getAuthHeaders() },
+    );
+    if (!response.ok) return null;
+    const data = await response.json();
+    return data.dates ?? [];
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Build the URL for an HLS playback manifest for a given system ID and date.
+ */
+export function getPlaybackUrl(
+  systemId: string,
+  date: string,
+): string {
+  const baseUrl = getBaseUrl();
+  return `${baseUrl}/api/recordings/${encodeURIComponent(systemId)}/${encodeURIComponent(date)}/index.m3u8`;
+}
+
+/**
+ * Build the URL for a live HLS stream for a given system ID.
+ */
+export function getLiveHlsUrl(systemId: string): string {
+  const baseUrl = getBaseUrl();
+  return `${baseUrl}/stream/api/stream.m3u8?src=tile-${encodeURIComponent(systemId)}&mp4=all`;
 }
