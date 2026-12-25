@@ -36,6 +36,7 @@ export interface AddUrlDialogProps {
  */
 export function AddUrlDialog({ open, onOpenChange }: AddUrlDialogProps) {
   const [url, setUrl] = useState("");
+  const [name, setName] = useState("");
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(
     null,
   );
@@ -72,6 +73,7 @@ export function AddUrlDialog({ open, onOpenChange }: AddUrlDialogProps) {
       setCustomCategories([]);
       setCustomTags([]);
       setUrl("");
+      setName("");
       setSelectedWorkspaceId(null);
     }
     onOpenChange(isOpen);
@@ -141,12 +143,14 @@ export function AddUrlDialog({ open, onOpenChange }: AddUrlDialogProps) {
         platform,
         ...metadata,
         ...merged,
+        title: name.trim() || metadata.title,
       },
       targetWorkspaceId,
     );
 
     setIsLoading(false);
     setUrl("");
+    setName("");
     setSelectedWorkspaceId(null);
     setCustomCategories([]);
     setCustomTags([]);
@@ -172,6 +176,17 @@ export function AddUrlDialog({ open, onOpenChange }: AddUrlDialogProps) {
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 autoFocus
+                disabled={isLoading}
+              />
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="name">Name (optional)</Label>
+              <Input
+                id="name"
+                placeholder="Front door"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
                 disabled={isLoading}
               />
             </div>

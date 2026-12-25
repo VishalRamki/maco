@@ -1,15 +1,15 @@
 /**
- * @file useDetectionAlerts.ts
- * @description Shows a notification and highlights the tile when the server
- * detects a person, vehicle or hazard on any stream.
+ * @file useServerEvents.ts
+ * @description Applies changes made on other clients, and shows a notification
+ * and highlights the tile when the server detects a person, vehicle or hazard.
  */
 
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { subscribeToAlerts, type DetectionAlert } from "@/lib/alertStream";
+import { subscribeToServerEvents, type DetectionAlert } from "@/lib/serverEvents";
 import { useAlertStore } from "@/store/useAlertStore";
 import { useModeStore } from "@/store/useModeStore";
-import { useUrlStore } from "@/store/useUrlStore";
+import { handleServerRevision, useUrlStore } from "@/store/useUrlStore";
 
 function showAlert(alert: DetectionAlert) {
   const { tiles, workspaces, activeWorkspaceId, setActiveWorkspace } =
@@ -44,20 +44,22 @@ function showAlert(alert: DetectionAlert) {
   );
 }
 
-/** Receives detection alerts while enabled in server mode. */
-export function useDetectionAlerts() {
-  const enabled = useModeStore(
-    (s) => s.mode === "server" && s.objectDetection && s.detectionAlerts,
-  );
+/** Stays connected to the server while in server mode. */
+export function useServerEvents() {
+  const isServerMode = useModeStore((s) => s.mode === "server");
+  const alerts = useModeStore((s) => s.objectDetection && s.detectionAlerts);
   const endpointUrl = useModeStore((s) => s.endpointUrl);
   const apiKey = useModeStore((s) => s.apiKey);
 
   useEffect(() => {
-    if (!enabled || !endpointUrl) return;
-    const unsubscribe = subscribeToAlerts(showAlert);
+    if (!isServerMode || !endpointUrl) return;
+    const unsubscribe = subscribeToServerEvents({
+      onRevision: handleServerRevision,
+      onAlert: alerts ? showAlert : undefined,
+    });
     return () => {
       unsubscribe();
       useAlertStore.getState().clear();
     };
-  }, [enabled, endpointUrl, apiKey]);
+  }, [isServerMode, alerts, endpointUrl, apiKey]);
 }

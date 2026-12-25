@@ -8,60 +8,171 @@ import type {
 } from "@/types";
 import { useModeStore } from "./useModeStore";
 import { syncData, fetchAllData, registerStream } from "@/lib/api";
+import { isSameData, mergeData, type SharedData } from "@/lib/mergeData";
 
 export type { UrlItem, WorkspaceItem, Workspace };
 
-/**
- * Sync current store state to the server if in server mode.
- * Runs asynchronously without blocking the UI.
- */
+/** Changes whenever this client turns to a different server. */
+let connection = 0;
+
+/** The server's data as this client last saw it; null before the first load. */
+let base: (SharedData & { revision: number }) | null = null;
+
+// Data of one server must never be compared with that of another, or with a
+// store that was reset: missing tiles would look like deletions.
+useModeStore.subscribe((state, previous) => {
+  if (
+    state.mode !== previous.mode ||
+    state.endpointUrl !== previous.endpointUrl
+  ) {
+    base = null;
+    connection += 1;
+  }
+});
+
+const MAX_CONFLICTS = 5;
+const SAVE_RETRY_MS = 5000;
+
+let saveRetry: ReturnType<typeof setTimeout> | undefined;
+
+/** Runs one sync operation at a time, in order. */
 let syncQueue: Promise<void> = Promise.resolve();
 
-async function syncToServerIfEnabled() {
+function enqueue(operation: () => Promise<void>): Promise<void> {
   syncQueue = syncQueue
     .then(async () => {
-      const mode = useModeStore.getState().mode;
-
-      if (mode !== "server") return;
-
-      const state = useUrlStore.getState();
-
-      const success = await syncData({
-        tiles: state.tiles,
-        workspaces: state.workspaces,
-        activeWorkspaceId: state.activeWorkspaceId,
-      });
-
-      if (!success) {
-        console.error("[SYNC] Server synchronization failed");
-      }
+      if (useModeStore.getState().mode === "server") await operation();
     })
     .catch((error) => {
       console.error("[SYNC] Synchronization error:", error);
     });
-
   return syncQueue;
+}
+
+/** Load the server's data and apply it, keeping changes not saved yet. */
+async function pull(): Promise<boolean> {
+  const startedOn = connection;
+  const data = await fetchAllData();
+  if (!data || startedOn !== connection) return false;
+
+  const remote = {
+    revision: data.revision,
+    tiles: data.tiles,
+    workspaces:
+      data.workspaces.length > 0
+        ? data.workspaces
+        : [{ id: "default", name: "Default Workspace", items: [] }],
+  };
+  const local = useUrlStore.getState();
+
+  let next: SharedData = remote;
+  let activeWorkspaceId = data.activeWorkspaceId;
+  if (base) {
+    next = mergeData(base, local, remote);
+    // Which workspace is open is this client's own choice.
+    activeWorkspaceId = local.activeWorkspaceId;
+  } else if (
+    remote.revision === 0 &&
+    Object.keys(remote.tiles).length === 0 &&
+    Object.keys(local.tiles).length > 0
+  ) {
+    // A server that was never used takes over this client's tiles.
+    next = { tiles: local.tiles, workspaces: local.workspaces };
+    activeWorkspaceId = local.activeWorkspaceId;
+  }
+  base = remote;
+
+  if (!next.workspaces.some((ws) => ws.id === activeWorkspaceId)) {
+    activeWorkspaceId = next.workspaces[0].id;
+  }
+  useUrlStore.setState({
+    tiles: next.tiles,
+    workspaces: next.workspaces,
+    activeWorkspaceId,
+  });
+  return true;
+}
+
+/** Try again later; the unsaved changes still differ from `base`. */
+function retrySave() {
+  clearTimeout(saveRetry);
+  saveRetry = setTimeout(syncToServerIfEnabled, SAVE_RETRY_MS);
+}
+
+/** Save the store on the server, merging in changes of other clients. */
+async function push(): Promise<void> {
+  clearTimeout(saveRetry);
+
+  // Without a base, saving could overwrite data this client has never seen.
+  if (!base && !(await pull())) {
+    console.error("[SYNC] Not saved: the server data could not be loaded");
+    return;
+  }
+
+  for (let attempt = 0; attempt < MAX_CONFLICTS; attempt++) {
+    if (!base) return;
+    const startedOn = connection;
+    const { tiles, workspaces, activeWorkspaceId } = useUrlStore.getState();
+    const result = await syncData({
+      baseRevision: base.revision,
+      tiles,
+      workspaces,
+      activeWorkspaceId,
+    });
+    if (startedOn !== connection) return;
+
+    if (result === "failed") {
+      console.error("[SYNC] Server synchronization failed");
+      retrySave();
+      return;
+    }
+    if (result !== "conflict") {
+      base = { revision: result.revision, tiles, workspaces };
+      return;
+    }
+    if (!(await pull())) {
+      retrySave();
+      return;
+    }
+  }
+  console.error("[SYNC] Gave up after repeated conflicts");
+}
+
+/**
+ * Save the current store state if in server mode.
+ * Runs asynchronously without blocking the UI.
+ */
+function syncToServerIfEnabled(): Promise<void> {
+  return enqueue(push);
 }
 
 /**
  * Load data from the server if in server mode.
  * Returns a promise that resolves when data is loaded.
  */
-export async function loadFromServerIfEnabled(): Promise<void> {
-  const mode = useModeStore.getState().mode;
-  if (mode !== "server") return;
+export function loadFromServerIfEnabled(): Promise<void> {
+  return enqueue(async () => {
+    await pull();
+  });
+}
 
-  const data = await fetchAllData();
-  if (data) {
-    useUrlStore.setState({
-      tiles: data.tiles,
-      workspaces:
-        data.workspaces.length > 0
-          ? data.workspaces
-          : [{ id: "default", name: "Default Workspace", items: [] }],
-      activeWorkspaceId: data.activeWorkspaceId,
-    });
-  }
+/**
+ * React to the server announcing its current revision, which happens on every
+ * change and reconnect. Also saves changes that failed to save earlier.
+ */
+export function handleServerRevision(revision: number): Promise<void> {
+  return enqueue(async () => {
+    if (base?.revision !== revision && !(await pull())) return;
+    if (base && !isSameData(base, useUrlStore.getState())) await push();
+  });
+}
+
+/** The first free row below all tiles. */
+function nextRow(items: WorkspaceItem[]): number {
+  return items.reduce(
+    (row, item) => Math.max(row, (Number.isFinite(item.y) ? item.y : 0) + item.h),
+    0,
+  );
 }
 
 interface UrlStore {
@@ -93,6 +204,14 @@ interface UrlStore {
 
   // Tile & Layout actions
   addUrl: (item: Omit<UrlItem, "id">, targetWorkspaceId?: string) => void;
+  /**
+   * Change a tile's name, URL or metadata. In server mode a new URL is applied
+   * to the running stream first; returns false, unchanged, if that fails.
+   */
+  updateTile: (
+    id: number,
+    changes: Partial<Omit<UrlItem, "id" | "systemId">>,
+  ) => Promise<boolean>;
   removeUrl: (id: number) => void;
   removeTileFromWorkspace: (tileId: number, workspaceId: string) => void;
   updateLayouts: (layout: readonly GridLayoutItem[] | GridLayoutItem[]) => void;
@@ -184,7 +303,7 @@ export const useUrlStore = create<UrlStore>()(
               const newItemPosition: WorkspaceItem = {
                 id: tileId,
                 x: (ws.items.length * 4) % 12,
-                y: Infinity,
+                y: nextRow(ws.items),
                 w: 4,
                 h: 6,
               };
@@ -218,7 +337,7 @@ export const useUrlStore = create<UrlStore>()(
               const newItemPosition: WorkspaceItem = {
                 id: tileId,
                 x: (ws.items.length * 4) % 12,
-                y: Infinity,
+                y: nextRow(ws.items),
                 w: 4,
                 h: 6,
               };
@@ -251,7 +370,7 @@ export const useUrlStore = create<UrlStore>()(
               const newItemPosition: WorkspaceItem = {
                 id: newId,
                 x: (ws.items.length * 4) % 12,
-                y: ws.items.length === 0 ? 0 : Infinity,
+                y: nextRow(ws.items),
                 w: 4,
                 h: 6,
               };
@@ -280,6 +399,30 @@ export const useUrlStore = create<UrlStore>()(
         if (mode === "server" && newItem?.systemId && newItem?.url) {
           registerStream(newItem.systemId, newItem.url);
         }
+      },
+
+      updateTile: async (id, changes) => {
+        const tile = get().tiles[id];
+        if (!tile) return false;
+
+        const urlChanged =
+          changes.url !== undefined && changes.url !== tile.url;
+        if (
+          urlChanged &&
+          tile.systemId &&
+          useModeStore.getState().mode === "server" &&
+          !(await registerStream(tile.systemId, changes.url!))
+        ) {
+          return false;
+        }
+
+        // The tile may have changed or been deleted in the meantime.
+        if (!get().tiles[id]) return false;
+        set((state) => ({
+          tiles: { ...state.tiles, [id]: { ...state.tiles[id], ...changes } },
+        }));
+        syncToServerIfEnabled();
+        return true;
       },
 
       removeTileFromWorkspace: (tileId, workspaceId) => {
@@ -378,7 +521,7 @@ export const useUrlStore = create<UrlStore>()(
               const resetItems = ws.items.map((item, index) => ({
                 ...item,
                 x: (index * 4) % 12,
-                y: Infinity,
+                y: Math.floor(index / 3) * 6,
                 w: 4,
                 h: 6,
               }));
@@ -424,7 +567,7 @@ export const useUrlStore = create<UrlStore>()(
               return {
                 id: item.id,
                 x: item.x ?? (index * 4) % 12,
-                y: item.y ?? Infinity,
+                y: item.y ?? Math.floor(index / 3) * 6,
                 w: item.w ?? 4,
                 h: item.h ?? 6,
               };

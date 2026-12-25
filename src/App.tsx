@@ -7,7 +7,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Toolbar } from "./components/Toolbar";
 import { TileGrid } from "./components/TileGrid";
 import { SetupWizardDialog } from "./components/SetupWizardDialog";
-import { useDetectionAlerts } from "./hooks/useDetectionAlerts";
+import { useServerEvents } from "./hooks/useServerEvents";
 import { useModeStore } from "./store/useModeStore";
 import { loadFromServerIfEnabled } from "./store/useUrlStore";
 import { testConnection } from "./lib/api";
@@ -38,7 +38,7 @@ function App() {
   const reset = useModeStore((state) => state.reset);
   const [showWizard, setShowWizard] = useState(false);
 
-  useDetectionAlerts();
+  useServerEvents();
 
   // Update wizard state after the store has hydrated from localStorage
   useEffect(() => {

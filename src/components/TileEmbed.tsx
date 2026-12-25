@@ -50,7 +50,7 @@ export function TileEmbed({
 
   // In server mode, route all tiles through the local go2rtc HLS stream
   if (mode === "server") {
-    return <LiveVideo systemId={systemId || url} label={title || url} />;
+    return <LiveVideo systemId={systemId || url} url={url} label={title || url} />;
   }
 
   const platformDef = platforms[platform];

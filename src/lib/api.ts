@@ -8,6 +8,8 @@ import { useModeStore } from "@/store/useModeStore";
 
 /** Data payload synced to the server */
 export interface SyncPayload {
+  /** Server revision the data is based on. */
+  baseRevision: number;
   tiles: Record<number, UrlItem>;
   workspaces: Workspace[];
   activeWorkspaceId: string;
@@ -15,6 +17,8 @@ export interface SyncPayload {
 
 /** Response from the server sync endpoint */
 export interface SyncResponse {
+  /** Grows with every change of tiles or workspaces. */
+  revision: number;
   tiles: Record<number, UrlItem>;
   workspaces: Workspace[];
   activeWorkspaceId: string;
@@ -128,10 +132,14 @@ export async function fetchActiveWorkspaceId(): Promise<string | null> {
   }
 }
 
+/** The new revision, or why the data was not saved. */
+export type SyncResult = { revision: number } | "conflict" | "failed";
+
 /**
- * Sync all data (tiles, workspaces, active workspace) to the server.
+ * Save all data (tiles, workspaces, active workspace) on the server. Reports a
+ * conflict when another client saved since `baseRevision`.
  */
-export async function syncData(payload: SyncPayload): Promise<boolean> {
+export async function syncData(payload: SyncPayload): Promise<SyncResult> {
   try {
     const baseUrl = getBaseUrl();
 
@@ -141,15 +149,17 @@ export async function syncData(payload: SyncPayload): Promise<boolean> {
       body: JSON.stringify(payload),
     });
 
+    if (response.status === 409) return "conflict";
     if (!response.ok) {
       console.error(`[SYNC] HTTP ${response.status}: ${response.statusText}`);
-      return false;
+      return "failed";
     }
 
-    return true;
+    const data = await response.json();
+    return { revision: data.revision ?? 0 };
   } catch (error) {
     console.error("[SYNC] Network error:", error);
-    return false;
+    return "failed";
   }
 }
 
@@ -196,6 +206,7 @@ export async function fetchAllData(): Promise<SyncResponse | null> {
     if (!response.ok) return null;
     const data = await response.json();
     return {
+      revision: data.revision ?? 0,
       tiles: data.tiles ?? {},
       workspaces: data.workspaces ?? [],
       activeWorkspaceId: data.activeWorkspaceId ?? "default",

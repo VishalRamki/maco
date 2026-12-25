@@ -22,6 +22,8 @@ export interface TileCardProps extends React.HTMLAttributes<HTMLDivElement> {
   otherWorkspaces: Workspace[];
   /** Handler to maximize the tile. */
   onMaximize: (tileId: number) => void;
+  /** Handler to edit the tile; editing is unavailable without it. */
+  onEditClick?: (tile: ActiveTileItem) => void;
   /** Handler when clicking the delete button. */
   onDeleteClick: (tile: ActiveTileItem) => void;
   /** Handler to copy tile to a destination workspace. */
@@ -40,6 +42,7 @@ export const TileCard = React.memo(
         tile,
         otherWorkspaces,
         onMaximize,
+        onEditClick,
         onDeleteClick,
         onCopyTile,
         onMoveTile,
@@ -89,6 +92,7 @@ export const TileCard = React.memo(
             tile={tile}
             otherWorkspaces={otherWorkspaces}
             onMaximize={onMaximize}
+            onEditClick={onEditClick}
             onDeleteClick={onDeleteClick}
             onCopyTile={onCopyTile}
             onMoveTile={onMoveTile}
@@ -97,7 +101,7 @@ export const TileCard = React.memo(
           />
           <div className="bg-background flex-1 overflow-hidden flex flex-col w-full h-full">
             <TileEmbed
-              url={mode === "server" ? (tile.systemId ?? "") : tile.url}
+              url={tile.url}
               platform={tile.platform}
               title={tile.title}
               systemId={tile.systemId}

@@ -15,6 +15,7 @@ import "react-lite-youtube-embed/dist/LiteYouTubeEmbed.css";
 import { TileCard } from "./TileCard";
 import { MaximizedTileModal } from "./MaximizedTileModal";
 import { DeleteTileDialog, type TileToDeleteInfo } from "./DeleteTileDialog";
+import { EditTileDialog } from "./EditTileDialog";
 import { TileGridEmptyState } from "./TileGridEmptyState";
 import { useUrlStore } from "@/store/useUrlStore";
 import { useModeStore } from "@/store/useModeStore";
@@ -51,6 +52,9 @@ export function TileGrid() {
   const [tileToDelete, setTileToDelete] = useState<TileToDeleteInfo | null>(
     null,
   );
+
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const tileToEdit = allWorkspaceTiles.find((item) => item.id === editingId);
 
   const otherWorkspaces = workspaces.filter(
     (ws) => ws.id !== activeWorkspaceId,
@@ -187,6 +191,9 @@ export function TileGrid() {
               tile={item}
               otherWorkspaces={otherWorkspaces}
               onMaximize={(id) => setMaximizedId(id)}
+              onEditClick={
+                isServerDisconnected ? undefined : (tile) => setEditingId(tile.id)
+              }
               onDeleteClick={(tile) =>
                 setTileToDelete({
                   id: tile.id,
@@ -199,6 +206,14 @@ export function TileGrid() {
             />
           ))}
         </ResponsiveReactGridLayout>
+      )}
+
+      {tileToEdit && (
+        <EditTileDialog
+          key={tileToEdit.id}
+          tile={tileToEdit}
+          onClose={() => setEditingId(null)}
+        />
       )}
 
       {/* Delete Confirmation Dialog */}

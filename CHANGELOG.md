@@ -8,6 +8,8 @@
 - [Server] Added a low-bandwidth live stream option for mobile networks (Settings > General)
 - [Server] Added object detection boxes for people and vehicles on live streams, with an option to show all objects (Settings > General)
 - [Server] Added notifications and tile highlights when a person, vehicle or hazard is detected on any camera
+- Added an optional name when adding a URL, and an edit button on tiles to change the name and URL
+- [Server] Changes to tiles and workspaces now appear live on all connected clients and no longer overwrite each other
 - [Server] Live streams now reconnect automatically after a network drop
 
 ## Changed

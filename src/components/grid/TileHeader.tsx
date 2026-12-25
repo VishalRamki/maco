@@ -12,6 +12,7 @@ import {
   X,
   Clapperboard,
   MonitorPlay,
+  Pencil,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,6 +37,8 @@ export interface TileHeaderProps {
   otherWorkspaces: Workspace[];
   /** Handler to maximize this tile into fullscreen overlay. */
   onMaximize: (tileId: number) => void;
+  /** Handler to edit the tile; the button is hidden without it. */
+  onEditClick?: (tile: ActiveTileItem) => void;
   /** Handler when user clicks the delete button. */
   onDeleteClick: (tile: ActiveTileItem) => void;
   /** Handler to copy tile to a destination workspace. */
@@ -55,6 +58,7 @@ export function TileHeader({
   tile,
   otherWorkspaces,
   onMaximize,
+  onEditClick,
   onDeleteClick,
   onCopyTile,
   onMoveTile,
@@ -96,6 +100,22 @@ export function TileHeader({
             ) : (
               <MonitorPlay className="size-3.5" />
             )}
+          </Button>
+        )}
+
+        {onEditClick && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-6 text-muted-foreground hover:text-foreground shrink-0 bg-background/50 hover:bg-background cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              onEditClick(tile);
+            }}
+            title="Edit"
+            aria-label="Edit tile"
+          >
+            <Pencil className="size-3.5" />
           </Button>
         )}
 

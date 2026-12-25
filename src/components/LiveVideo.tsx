@@ -22,6 +22,8 @@ function getRetryDelay(attempt: number): number {
 export interface LiveVideoProps {
   /** System ID of the tile, used to build the stream name. */
   systemId: string;
+  /** Source URL; a change means the server now streams something else. */
+  url: string;
   /** Label shown over the video. */
   label: string;
 }
@@ -29,7 +31,7 @@ export interface LiveVideoProps {
 /**
  * Plays a tile's live stream, using the low-bandwidth variant when enabled.
  */
-export function LiveVideo({ systemId, label }: LiveVideoProps) {
+export function LiveVideo({ systemId, url, label }: LiveVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const lowBandwidth = useModeStore((s) => s.lowBandwidth);
   const endpointUrl = useModeStore((s) => s.endpointUrl);
@@ -169,7 +171,7 @@ export function LiveVideo({ systemId, label }: LiveVideoProps) {
       video.src = "";
       video.load();
     };
-  }, [systemId, lowBandwidth, endpointUrl, apiKey]);
+  }, [systemId, url, lowBandwidth, endpointUrl, apiKey]);
 
   return (
     <div className="flex flex-col h-full w-full bg-black relative overflow-hidden">
