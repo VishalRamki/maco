@@ -251,7 +251,7 @@ export function getLiveHlsUrl(systemId: string, lowBandwidth = false): string {
 export interface DetectedObject {
   name: string;
   score: number;
-  category: "person" | "vehicle" | "other";
+  category: "person" | "vehicle" | "hazard" | "other";
   /** [x1, y1, x2, y2] on a 0-1000 scale relative to the picture. */
   box: [number, number, number, number];
 }
@@ -264,7 +264,7 @@ export interface DetectionResult {
 }
 
 /**
- * Fetch the newest detected objects of a live stream: people and vehicles, or
+ * Fetch the newest detected objects of a live stream: people, vehicles and hazards, or
  * every object when `showAll` is set. Returns "unsupported"
  * when the server has no object detection, and null on a temporary failure.
  */

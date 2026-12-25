@@ -61,6 +61,8 @@ function GeneralSection() {
   const setObjectDetection = useModeStore((state) => state.setObjectDetection);
   const showAllObjects = useModeStore((state) => state.showAllObjects);
   const setShowAllObjects = useModeStore((state) => state.setShowAllObjects);
+  const detectionAlerts = useModeStore((state) => state.detectionAlerts);
+  const setDetectionAlerts = useModeStore((state) => state.setDetectionAlerts);
 
   return (
     <div className="flex flex-col gap-3">
@@ -89,7 +91,7 @@ function GeneralSection() {
             Object detection
           </Label>
           <p className="text-sm text-muted-foreground">
-            Draw boxes around people and vehicles on live video. Applies to this
+            Draw boxes around people, vehicles, fire, smoke and weapons on live video. Applies to this
             device only
             {mode === "server" ? "." : " and requires Server Mode."}
           </p>
@@ -114,6 +116,23 @@ function GeneralSection() {
           id="show-all-objects"
           checked={showAllObjects}
           onCheckedChange={setShowAllObjects}
+          disabled={mode !== "server" || !objectDetection}
+        />
+      </div>
+      <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
+        <div>
+          <Label htmlFor="detection-alerts" className="font-medium">
+            Detection alerts
+          </Label>
+          <p className="text-sm text-muted-foreground">
+            Notify when a person, vehicle, fire, smoke or weapon appears on any
+            camera. Its tile glows red until you hover over it.
+          </p>
+        </div>
+        <Switch
+          id="detection-alerts"
+          checked={detectionAlerts}
+          onCheckedChange={setDetectionAlerts}
           disabled={mode !== "server" || !objectDetection}
         />
       </div>

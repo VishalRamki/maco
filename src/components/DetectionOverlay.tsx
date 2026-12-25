@@ -5,17 +5,12 @@
 
 import { useEffect, useState } from "react";
 import { fetchDetections, type DetectedObject } from "@/lib/api";
+import { DETECTION_COLORS } from "@/lib/detectionColors";
 import { useModeStore } from "@/store/useModeStore";
 
 const POLL_MS = 2000;
 /** Boxes older than this no longer match the picture and are hidden. */
 const MAX_AGE_MS = 15000;
-
-const COLORS: Record<DetectedObject["category"], string> = {
-  person: "#22c55e",
-  vehicle: "#38bdf8",
-  other: "#a1a1aa",
-};
 
 export interface DetectionOverlayProps {
   /** System ID of the tile. */
@@ -81,7 +76,7 @@ export function DetectionOverlay({
               width={((x2 - x1) / 1000) * width}
               height={((y2 - y1) / 1000) * height}
               fill="none"
-              stroke={COLORS[category]}
+              stroke={DETECTION_COLORS[category]}
               strokeWidth={2}
               vectorEffect="non-scaling-stroke"
             />

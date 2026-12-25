@@ -7,10 +7,12 @@
 - [Server] Added a new endpoint for saving urls to prevent crashing
 - [Server] Added a low-bandwidth live stream option for mobile networks (Settings > General)
 - [Server] Added object detection boxes for people and vehicles on live streams, with an option to show all objects (Settings > General)
+- [Server] Added notifications and tile highlights when a person, vehicle or hazard is detected on any camera
 - [Server] Live streams now reconnect automatically after a network drop
 
 ## Changed
 
+- Fixed notifications never being shown
 - Changed `<iframe>` server embed to be a direct mp4 link.
 - [Server] Changed layout change save sequence due to server constantly readding the url for streaming when updating positions and sizes causing the client app the trigger a crash and reload.
 - Changed Layout change save sequence to use a queue to prevent it from overwhelming the save store (client or server)
