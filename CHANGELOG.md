@@ -6,6 +6,7 @@
 - Added ability to add API keys for server
 - [Server] Added a new endpoint for saving urls to prevent crashing
 - [Server] Added a low-bandwidth live stream option for mobile networks (Settings > General)
+- [Server] Added object detection boxes for people and vehicles on live streams, with an option to show all objects (Settings > General)
 - [Server] Live streams now reconnect automatically after a network drop
 
 ## Changed

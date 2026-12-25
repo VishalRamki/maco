@@ -246,3 +246,41 @@ export function getLiveHlsUrl(systemId: string, lowBandwidth = false): string {
   const suffix = lowBandwidth ? "-low" : "";
   return `${baseUrl}/stream/api/stream.m3u8?src=tile-${encodeURIComponent(systemId)}${suffix}&mp4=all`;
 }
+
+/** One object the server detected in a live stream. */
+export interface DetectedObject {
+  name: string;
+  score: number;
+  category: "person" | "vehicle" | "other";
+  /** [x1, y1, x2, y2] on a 0-1000 scale relative to the picture. */
+  box: [number, number, number, number];
+}
+
+export interface DetectionResult {
+  status: "pending" | "ok" | "error";
+  /** Milliseconds since the analyzed frame was captured. */
+  ageMs: number;
+  objects: DetectedObject[];
+}
+
+/**
+ * Fetch the newest detected objects of a live stream: people and vehicles, or
+ * every object when `showAll` is set. Returns "unsupported"
+ * when the server has no object detection, and null on a temporary failure.
+ */
+export async function fetchDetections(
+  systemId: string,
+  showAll: boolean,
+): Promise<DetectionResult | "unsupported" | null> {
+  try {
+    const response = await fetch(
+      `${getBaseUrl()}/api/detections/${encodeURIComponent(systemId)}${showAll ? "?filter=all" : ""}`,
+      { headers: getAuthHeaders() },
+    );
+    if (response.status === 404 || response.status === 503) return "unsupported";
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  }
+}

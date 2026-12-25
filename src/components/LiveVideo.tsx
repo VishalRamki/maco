@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
 import { useModeStore } from "@/store/useModeStore";
 import { getLiveHlsUrl } from "@/lib/api";
+import { DetectionOverlay } from "@/components/DetectionOverlay";
 
 const RETRY_BASE_MS = 1000;
 const RETRY_MAX_MS = 15000;
@@ -33,7 +34,9 @@ export function LiveVideo({ systemId, label }: LiveVideoProps) {
   const lowBandwidth = useModeStore((s) => s.lowBandwidth);
   const endpointUrl = useModeStore((s) => s.endpointUrl);
   const apiKey = useModeStore((s) => s.apiKey);
+  const objectDetection = useModeStore((s) => s.objectDetection);
   const [status, setStatus] = useState<string | null>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
     const video = videoRef.current;
@@ -177,7 +180,16 @@ export function LiveVideo({ systemId, label }: LiveVideoProps) {
         playsInline
         controls={false}
         className="h-full w-full object-contain"
+        onResize={(e) =>
+          setSize({
+            width: e.currentTarget.videoWidth,
+            height: e.currentTarget.videoHeight,
+          })
+        }
       />
+      {objectDetection && !status && size.width > 0 && (
+        <DetectionOverlay systemId={systemId} {...size} />
+      )}
       {status && (
         <div
           role="status"

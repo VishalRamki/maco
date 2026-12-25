@@ -57,6 +57,10 @@ function GeneralSection() {
   const mode = useModeStore((state) => state.mode);
   const lowBandwidth = useModeStore((state) => state.lowBandwidth);
   const setLowBandwidth = useModeStore((state) => state.setLowBandwidth);
+  const objectDetection = useModeStore((state) => state.objectDetection);
+  const setObjectDetection = useModeStore((state) => state.setObjectDetection);
+  const showAllObjects = useModeStore((state) => state.showAllObjects);
+  const setShowAllObjects = useModeStore((state) => state.setShowAllObjects);
 
   return (
     <div className="flex flex-col gap-3">
@@ -77,6 +81,40 @@ function GeneralSection() {
           checked={lowBandwidth}
           onCheckedChange={setLowBandwidth}
           disabled={mode !== "server"}
+        />
+      </div>
+      <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
+        <div>
+          <Label htmlFor="object-detection" className="font-medium">
+            Object detection
+          </Label>
+          <p className="text-sm text-muted-foreground">
+            Draw boxes around people and vehicles on live video. Applies to this
+            device only
+            {mode === "server" ? "." : " and requires Server Mode."}
+          </p>
+        </div>
+        <Switch
+          id="object-detection"
+          checked={objectDetection}
+          onCheckedChange={setObjectDetection}
+          disabled={mode !== "server"}
+        />
+      </div>
+      <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
+        <div>
+          <Label htmlFor="show-all-objects" className="font-medium">
+            Show all objects
+          </Label>
+          <p className="text-sm text-muted-foreground">
+            Also draw boxes around everything else that is detected.
+          </p>
+        </div>
+        <Switch
+          id="show-all-objects"
+          checked={showAllObjects}
+          onCheckedChange={setShowAllObjects}
+          disabled={mode !== "server" || !objectDetection}
         />
       </div>
     </div>
