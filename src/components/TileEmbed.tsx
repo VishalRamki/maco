@@ -3,12 +3,10 @@
  * @description Dynamic tile player dispatcher rendering platform-specific embed components based on platform key.
  */
 
-import { useEffect, useRef } from "react";
-import Hls from "hls.js";
 import { platforms } from "@/platforms";
 import { useModeStore } from "@/store/useModeStore";
-import { getLiveHlsUrl, getApiKey } from "@/lib/api";
 import { HlsPlayback } from "@/components/HlsPlayback";
+import { LiveVideo } from "@/components/LiveVideo";
 
 /**
  * Prop interface for `TileEmbed`.
@@ -52,9 +50,7 @@ export function TileEmbed({
 
   // In server mode, route all tiles through the local go2rtc HLS stream
   if (mode === "server") {
-    return (
-      <ServerModeLiveVideo systemId={systemId} url={url} title={title} />
-    );
+    return <LiveVideo systemId={systemId || url} label={title || url} />;
   }
 
   const platformDef = platforms[platform];
@@ -69,99 +65,4 @@ export function TileEmbed({
 
   const { EmbedComponent } = platformDef;
   return <EmbedComponent url={url} title={title} />;
-}
-
-/**
- * Live HLS video player for server mode.
- * Uses HLS.js to play the live stream from `/stream/hls/tile-{systemId}/index.m3u8`.
- */
-function ServerModeLiveVideo({
-  systemId,
-  url,
-  title,
-}: {
-  systemId?: string;
-  url: string;
-  title?: string;
-}) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const hlsRef = useRef<Hls | null>(null);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    // Clean up any existing HLS instance
-    if (hlsRef.current) {
-      hlsRef.current.destroy();
-      hlsRef.current = null;
-    }
-
-    // Build the HLS URL using systemId if available, otherwise fall back to url
-    const streamId = systemId || url;
-    const playlistUrl = getLiveHlsUrl(streamId);
-
-    if (Hls.isSupported()) {
-      const token = getApiKey();
-
-      const hls = new Hls({
-        enableWorker: true,
-        lowLatencyMode: true,
-        xhrSetup: (xhr) => {
-          xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-        },
-      });
-
-      hlsRef.current = hls;
-      hls.loadSource(playlistUrl);
-      hls.attachMedia(video);
-
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        video.play().catch(() => {
-          // Auto-play may be blocked
-        });
-      });
-
-      hls.on(Hls.Events.ERROR, (_event, data) => {
-        if (data.fatal) {
-          if (
-            data.type === Hls.ErrorTypes.NETWORK_ERROR ||
-            data.type === Hls.ErrorTypes.MEDIA_ERROR
-          ) {
-            hls.recoverMediaError();
-          } else {
-            hls.destroy();
-          }
-        }
-      });
-    } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
-      // Native HLS support (Safari)
-      video.src = playlistUrl;
-    }
-
-    return () => {
-      if (hlsRef.current) {
-        hlsRef.current.destroy();
-        hlsRef.current = null;
-      }
-      video.src = "";
-      video.load();
-    };
-  }, [systemId, url]);
-
-  return (
-    <div className="flex flex-col h-full w-full bg-black relative overflow-hidden">
-      <video
-        ref={videoRef}
-        autoPlay
-        muted
-        playsInline
-        controls={false}
-        className="h-full w-full object-contain"
-      />
-      <div className="absolute bottom-2 left-2 bg-background/85 backdrop-blur-md px-2 py-1 rounded text-[10px] text-foreground font-mono truncate max-w-[80%] pointer-events-none shadow-sm">
-        {title || url}
-      </div>
-    </div>
-  );
 }

@@ -32,6 +32,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { useSettingsStore } from "@/store/useSettingsStore";
 import { useModeStore } from "@/store/useModeStore";
 
@@ -50,15 +51,34 @@ const sections: { key: SectionKey; label: string; icon: typeof LifeBuoy }[] = [
 ];
 
 /**
- * General section placeholder.
+ * General section with the low-bandwidth live stream toggle.
  */
 function GeneralSection() {
+  const mode = useModeStore((state) => state.mode);
+  const lowBandwidth = useModeStore((state) => state.lowBandwidth);
+  const setLowBandwidth = useModeStore((state) => state.setLowBandwidth);
+
   return (
     <div className="flex flex-col gap-3">
       <h3 className="text-lg font-medium">General Settings</h3>
-      <p className="text-sm text-muted-foreground">
-        General application settings will appear here in a future release.
-      </p>
+      <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
+        <div>
+          <Label htmlFor="low-bandwidth" className="font-medium">
+            Low-bandwidth streams
+          </Label>
+          <p className="text-sm text-muted-foreground">
+            Smaller live video without sound, for mobile networks. Applies to
+            this device only
+            {mode === "server" ? "." : " and requires Server Mode."}
+          </p>
+        </div>
+        <Switch
+          id="low-bandwidth"
+          checked={lowBandwidth}
+          onCheckedChange={setLowBandwidth}
+          disabled={mode !== "server"}
+        />
+      </div>
     </div>
   );
 }

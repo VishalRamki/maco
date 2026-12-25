@@ -239,8 +239,10 @@ export function getPlaybackUrl(
 
 /**
  * Build the URL for a live HLS stream for a given system ID.
+ * The low-bandwidth variant is a smaller transcode meant for mobile networks.
  */
-export function getLiveHlsUrl(systemId: string): string {
+export function getLiveHlsUrl(systemId: string, lowBandwidth = false): string {
   const baseUrl = getBaseUrl();
-  return `${baseUrl}/stream/api/stream.m3u8?src=tile-${encodeURIComponent(systemId)}&mp4=all`;
+  const suffix = lowBandwidth ? "-low" : "";
+  return `${baseUrl}/stream/api/stream.m3u8?src=tile-${encodeURIComponent(systemId)}${suffix}&mp4=all`;
 }
